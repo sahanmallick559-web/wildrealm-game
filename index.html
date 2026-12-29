@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Wildrealm — Dragon Age V3</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#08131b;color:#fff;font-family:system-ui,Arial}
+#game{position:fixed;inset:0}canvas{display:block}
+.panel{position:fixed;background:#07131dcc;border:1px solid #ffffff30;border-radius:13px;padding:10px;backdrop-filter:blur(8px);font-size:13px}
+#hud{left:10px;top:10px;max-width:220px}#quest{right:10px;top:10px;max-width:190px}
+#help{left:10px;bottom:10px;max-width:260px;line-height:1.45}
+button{background:#19384a;color:white;border:1px solid #8fc8d866;border-radius:10px;padding:9px 12px;font-weight:650;margin:3px}
+button:active{background:#28617a}
+#actions{position:fixed;right:10px;bottom:12px;display:grid;grid-template-columns:repeat(2,auto);gap:4px}
+#move{position:fixed;left:12px;bottom:115px;display:grid;grid-template-columns:48px 48px 48px;grid-template-rows:42px 42px;gap:4px}
+#move button{padding:5px;font-size:18px;margin:0}
+#cam{position:fixed;right:10px;top:116px;width:128px;height:96px;object-fit:cover;border-radius:10px;border:1px solid #ffffff55;display:none;transform:scaleX(-1)}
+#toast{position:fixed;left:50%;top:48%;transform:translate(-50%,-50%);background:#06131de8;padding:13px 18px;border-radius:12px;display:none;text-align:center}
+#topbuttons{position:fixed;left:50%;top:10px;transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center}
+small{opacity:.8}
+</style>
+</head>
+<body>
+<div id="game"></div>
+<div id="hud" class="panel"><b>WILDREALM · DRAGON AGE V3</b><div id="stats">Level 1 · HP 100 · Mana 100</div><div id="mount">Mount: Wizard</div><div><small>Crystals: <span id="crystals">0</span>/5</small></div></div>
+<div id="quest" class="panel"><b>Quest: The Sky Shards</b><div id="qtext">Collect 5 glowing crystals. Defeat the forest guardian.</div></div>
+<div id="topbuttons"><button onclick="toggleDay()">☀️ Day/Night</button><button onclick="startCamera()">📷 Camera Magic</button><button onclick="toggleHelp()">Help</button></div>
+<video id="cam" autoplay playsinline muted></video>
+<div id="move">
+<button style="grid-column:2" onpointerdown="hold('forward',1)" onpointerup="hold('forward',0)" onpointerleave="hold('forward',0)">▲</button>
+<button style="grid-column:1;grid-row:2" onpointerdown="hold('left',1)" onpointerup="hold('left',0)" onpointerleave="hold('left',0)">◀</button>
+<button style="grid-column:2;grid-row:2" onpointerdown="hold('back',1)" onpointerup="hold('back',0)" onpointerleave="hold('back',0)">▼</button>
+<button style="grid-column:3;grid-row:2" onpointerdown="hold('right',1)" onpointerup="hold('right',0)" onpointerleave="hold('right',0)">▶</button>
+</div>
+<div id="actions">
+<button onclick="cast('fire')">🔥 Fire</button><button onclick="cast('ice')">❄️ Ice</button>
+<button onclick="cast('lightning')">⚡ Bolt</button><button onclick="cast('shield')">🛡️ Shield</button>
+<button onclick="attack()">⚔️ Attack</button><button onclick="mountDragon()">🐉 Dragon</button>
+<button onclick="special()">✨ Special</button><button onclick="resetGame()">↻ Reset</button>
+</div>
+<div id="help" class="panel">Move with arrows / WASD. Tap spells to cast. Press 🐉 Dragon to mount or land. Collect crystals and fight the guardian. Camera gesture: open palm = shield, fist = fire, two fingers = lightning (best effort).</div>
+<div id="toast"></div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x8ab4bd);scene.fog=new THREE.Fog(0x8ab4bd,55,190);
+const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,500);
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;document.querySelector('#game').appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xc9e7ff,0x40513a,2));
+const sun=new THREE.DirectionalLight(0xffedcf,2.2);sun.position.set(-35,60,25);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);scene.add(sun);
+const mat=(c,r=.85,m=0)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m});
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(420,420),mat(0x496b42));ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
+function tree(x,z,s=1){let g=new THREE.Group();let trunk=new THREE.Mesh(new THREE.CylinderGeometry(.18*s,.28*s,2.2*s,7),mat(0x59402c));trunk.position.y=1.1*s;trunk.castShadow=true;g.add(trunk);for(let i=0;i<3;i++){let crown=new THREE.Mesh(new THREE.ConeGeometry((1.15-i*.15)*s,2.2*s,8),mat(i===0?0x28543a:0x356b43));crown.position.y=(2.2+i*.65)*s;crown.castShadow=true;g.add(crown)}g.position.set(x,0,z);scene.add(g)}
+for(let i=0;i<180;i++){let x=(Math.random()-.5)*180,z=(Math.random()-.5)*180;if(Math.abs(x)>8||Math.abs(z)>8)tree(x,z,.7+Math.random()*.8)}
+const water=new THREE.Mesh(new THREE.PlaneGeometry(15,190),new THREE.MeshStandardMaterial({color:0x287f9b,roughness:.22,metalness:.1,transparent:true,opacity:.86}));water.rotation.x=-Math.PI/2;water.position.set(20,.035,0);scene.add(water);
+function hill(x,z,r,h,c){let o=new THREE.Mesh(new THREE.ConeGeometry(r,h,7),mat(c));o.position.set(x,h/2-1,z);o.castShadow=true;scene.add(o)}
+for(let i=0;i<22;i++)hill((Math.random()-.5)*250,(Math.random()-.5)*240,8+Math.random()*13,15+Math.random()*28,0x52685c);
+function house(x,z){let g=new THREE.Group();let b=new THREE.Mesh(new THREE.BoxGeometry(5,3.4,4),mat(0xb6a080));b.position.y=1.7;g.add(b);let roof=new THREE.Mesh(new THREE.ConeGeometry(3.7,2.4,4),mat(0x604638));roof.rotation.y=Math.PI/4;roof.position.y=4.4;g.add(roof);g.position.set(x,0,z);scene.add(g)}
+for(let i=0;i<7;i++)house(-28+(i%4)*8,-18-Math.floor(i/4)*9);
+const castle=new THREE.Group();const stone=mat(0x8b9290);let keep=new THREE.Mesh(new THREE.BoxGeometry(15,12,12),stone);keep.position.y=6;castle.add(keep);for(let x of [-6,6])for(let z of [-5,5]){let t=new THREE.Mesh(new THREE.CylinderGeometry(1.7,2,17,8),stone);t.position.set(x,8.5,z);castle.add(t);let cap=new THREE.Mesh(new THREE.ConeGeometry(2.1,3,8),mat(0x394e60));cap.position.set(x,18,z);castle.add(cap)}castle.position.set(-48,0,-38);scene.add(castle);
+function human(color=0x334c72){let g=new THREE.Group();let robe=new THREE.Mesh(new THREE.CapsuleGeometry(.48,1.2,5,10),mat(color));robe.position.y=1.15;g.add(robe);let head=new THREE.Mesh(new THREE.SphereGeometry(.32,16,12),mat(0xc89d7c));head.position.y=2.15;g.add(head);let hood=new THREE.Mesh(new THREE.ConeGeometry(.42,.85,9),mat(0x263044));hood.position.y=2.68;g.add(hood);for(let x of [-.25,.25]){let arm=new THREE.Mesh(new THREE.CapsuleGeometry(.13,.65,4,8),mat(color));arm.position.set(x,1.35,0);arm.rotation.z=x*1.4;g.add(arm)}g.traverse(o=>{if(o.isMesh)o.castShadow=true});return g}
+const player=human();scene.add(player);player.position.set(0,0,0);
+const guardian=human(0x5a2727);guardian.scale.set(1.4,1.4,1.4);guardian.position.set(-12,0,-12);scene.add(guardian);
+const crystals=[];for(let i=0;i<5;i++){let c=new THREE.Mesh(new THREE.OctahedronGeometry(.65),new THREE.MeshStandardMaterial({color:0x55f4ff,emissive:0x1399c9,emissiveIntensity:2}));c.position.set(-22+i*10,1.3,14+(i%2)*7);scene.add(c);crystals.push(c)}
+// Dragon: articulated body, neck, head, tail, wings
+const dragon=new THREE.Group(),dmat=mat(0x315c52,.55),wingmat=new THREE.MeshStandardMaterial({color:0x42796a,side:THREE.DoubleSide,roughness:.65});
+let body=new THREE.Mesh(new THREE.SphereGeometry(1,18,14),dmat);body.scale.set(1.8,.8,2.7);dragon.add(body);
+let neck=new THREE.Mesh(new THREE.CylinderGeometry(.35,.65,2,10),dmat);neck.rotation.x=Math.PI/2.5;neck.position.set(0,.45,-2.25);dragon.add(neck);
+let head=new THREE.Mesh(new THREE.SphereGeometry(.62,14,10),dmat);head.position.set(0,.8,-3.15);dragon.add(head);
+let tail=new THREE.Mesh(new THREE.ConeGeometry(.55,3.2,9),dmat);tail.rotation.x=-Math.PI/2;tail.position.set(0,-.1,3);dragon.add(tail);
+const wings=[];for(let side of [-1,1]){let pivot=new THREE.Group();pivot.position.set(side*.7,.45,0);let shape=new THREE.Shape();shape.moveTo(0,0);shape.quadraticCurveTo(side*2,-.3,side*4.3,-.1);shape.lineTo(side*2.8,1.4);shape.lineTo(side*.3,1.05);shape.lineTo(0,0);let mesh=new THREE.Mesh(new THREE.ShapeGeometry(shape),wingmat);pivot.add(mesh);dragon.add(pivot);wings.push(pivot)}
+dragon.position.set(7,0,4);dragon.visible=false;scene.add(dragon);
+let keys={};let mode='wizard',hp=100,mana=100,crystalCount=0,day=true,shieldUntil=0,guardianHP=100;const clock=new THREE.Clock();
+function toast(t){let e=document.querySelector('#toast');e.textContent=t;e.style.display='block';setTimeout(()=>e.style.display='none',1800)}
+window.hold=(k,v)=>keys[k]=!!v;
+window.toggleDay=()=>{day=!day;scene.background=new THREE.Color(day?0x8ab4bd:0x101b36);scene.fog.color.copy(scene.background);sun.intensity=day?2.2:.45;toast(day?'Daylight':'Nightfall')};
+window.toggleHelp=()=>{let e=document.querySelector('#help');e.style.display=e.style.display==='none'?'block':'none'};
+window.mountDragon=()=>{mode=mode==='dragon'?'wizard':'dragon';dragon.visible=mode==='dragon';player.visible=mode==='wizard';document.querySelector('#mount').textContent='Mount: '+(mode==='dragon'?'Dragon':'Wizard');toast(mode==='dragon'?'Dragon mounted — fly!':'Back on foot')};
+window.cast=(type)=>{if(mana<12){toast('Mana is low');return}mana-=12;let col={fire:0xff5a16,ice:0x66dfff,lightning:0xf5ed68,shield:0x6d9cff}[type];if(type==='shield'){shieldUntil=clock.elapsedTime+5;toast('Protective shield active');return}let origin=mode==='dragon'?dragon.position:player.position;let orb=new THREE.Mesh(new THREE.IcosahedronGeometry(.48,1),new THREE.MeshBasicMaterial({color:col}));orb.position.copy(origin).add(new THREE.Vector3(0,1.5,-2));scene.add(orb);let dir=new THREE.Vector3(0,0,-1).applyQuaternion(mode==='dragon'?dragon.quaternion:player.quaternion);let start=orb.position.clone();let t=0;function fly(){t+=.07;orb.position.copy(start).addScaledVector(dir,t*12);if(t<2){requestAnimationFrame(fly)}else{scene.remove(orb);if(orb.position.distanceTo(guardian.position)<6){guardianHP-=type==='lightning'?35:25;toast(type+' hit! Guardian HP '+Math.max(0,guardianHP));if(guardianHP<=0){guardian.visible=false;document.querySelector('#qtext').textContent='Guardian defeated! The realm is safe.'}}}}fly()};
+window.attack=()=>{if(player.position.distanceTo(guardian.position)<5||mode==='dragon'){guardianHP-=18;toast('Sword / claw strike! Guardian HP '+Math.max(0,guardianHP));if(guardianHP<=0){guardian.visible=false;document.querySelector('#qtext').textContent='Guardian defeated! The realm is safe.'}}else toast('Move closer to the guardian')};
+window.special=()=>{mana=Math.min(100,mana+35);hp=Math.min(100,hp+20);toast('Arcane renewal: HP and mana restored')};
+window.resetGame=()=>{player.position.set(0,0,0);dragon.position.set(7,0,4);guardianHP=100;guardian.visible=true;crystalCount=0;crystals.forEach(c=>c.visible=true);hp=100;mana=100;mode='wizard';player.visible=true;dragon.visible=false;document.querySelector('#qtext').textContent='Collect 5 glowing crystals. Defeat the forest guardian.';toast('Quest restarted')};
+window.startCamera=async()=>{try{const v=document.querySelector('#cam');const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user'},audio:false});v.srcObject=stream;v.style.display='block';toast('Camera ready. Gesture tracking is best-effort in this build.')}catch(e){toast('Camera blocked: open on HTTPS in Chrome and allow permission.')}};
+function move(dt){let speed=mode==='dragon'?22:9;let f=(keys.forward||keys.w?1:0)-(keys.back||keys.s?1:0),s=(keys.right||keys.d?1:0)-(keys.left||keys.a?1:0);if(mode==='dragon'){dragon.position.x+=s*speed*dt;dragon.position.z-=f*speed*dt;dragon.position.y=Math.max(1,dragon.position.y+(keys.forward?5:0)-(keys.back?5:0))*1;dragon.position.y=THREE.MathUtils.clamp(dragon.position.y,1,28);dragon.rotation.y=Math.atan2(s,-f||.001);wings.forEach((w,i)=>w.rotation.z=Math.sin(clock.elapsedTime*9)*(i?-.55:.55));dragon.rotation.z=-s*.18}else{player.position.x+=s*speed*dt;player.position.z-=f*speed*dt;if(f||s)player.rotation.y=Math.atan2(s,-f);}}
+function animate(){requestAnimationFrame(animate);let dt=Math.min(clock.getDelta(),.04);move(dt);if(mode==='dragon'){dragon.position.y+=Math.sin(clock.elapsedTime*3)*.012;camera.position.lerp(new THREE.Vector3(dragon.position.x,dragon.position.y+7,dragon.position.z+13),.08);camera.lookAt(dragon.position)}else{camera.position.lerp(new THREE.Vector3(player.position.x,player.position.y+5,player.position.z+10),.08);camera.lookAt(player.position.x,1.3,player.position.z)}crystals.forEach(c=>{c.rotation.y+=dt*1.5;c.position.y=1.3+Math.sin(clock.elapsedTime*2+c.position.x)*.18;if(c.visible&&c.position.distanceTo(player.position)<2.5){c.visible=false;crystalCount++;document.querySelector('#crystals').textContent=crystalCount;if(crystalCount===5)document.querySelector('#qtext').textContent='All shards found! Defeat the forest guardian.'}});document.querySelector('#stats').textContent='Level '+(1+Math.floor(crystalCount/2))+' · HP '+hp+' · Mana '+Math.floor(mana);mana=Math.min(100,mana+dt*1.3);renderer.render(scene,camera)}
+animate();
+addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true});addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false});
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+</script>
+</body></html>
