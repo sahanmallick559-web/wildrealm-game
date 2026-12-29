@@ -58,7 +58,32 @@ for(let i=0;i<22;i++)hill((Math.random()-.5)*250,(Math.random()-.5)*240,8+Math.r
 function house(x,z){let g=new THREE.Group();let b=new THREE.Mesh(new THREE.BoxGeometry(5,3.4,4),mat(0xb6a080));b.position.y=1.7;g.add(b);let roof=new THREE.Mesh(new THREE.ConeGeometry(3.7,2.4,4),mat(0x604638));roof.rotation.y=Math.PI/4;roof.position.y=4.4;g.add(roof);g.position.set(x,0,z);scene.add(g)}
 for(let i=0;i<7;i++)house(-28+(i%4)*8,-18-Math.floor(i/4)*9);
 const castle=new THREE.Group();const stone=mat(0x8b9290);let keep=new THREE.Mesh(new THREE.BoxGeometry(15,12,12),stone);keep.position.y=6;castle.add(keep);for(let x of [-6,6])for(let z of [-5,5]){let t=new THREE.Mesh(new THREE.CylinderGeometry(1.7,2,17,8),stone);t.position.set(x,8.5,z);castle.add(t);let cap=new THREE.Mesh(new THREE.ConeGeometry(2.1,3,8),mat(0x394e60));cap.position.set(x,18,z);castle.add(cap)}castle.position.set(-48,0,-38);scene.add(castle);
-function human(color=0x334c72){let g=new THREE.Group();let robe=new THREE.Mesh(new THREE.CapsuleGeometry(.48,1.2,5,10),mat(color));robe.position.y=1.15;g.add(robe);let head=new THREE.Mesh(new THREE.SphereGeometry(.32,16,12),mat(0xc89d7c));head.position.y=2.15;g.add(head);let hood=new THREE.Mesh(new THREE.ConeGeometry(.42,.85,9),mat(0x263044));hood.position.y=2.68;g.add(hood);for(let x of [-.25,.25]){let arm=new THREE.Mesh(new THREE.CapsuleGeometry(.13,.65,4,8),mat(color));arm.position.set(x,1.35,0);arm.rotation.z=x*1.4;g.add(arm)}g.traverse(o=>{if(o.isMesh)o.castShadow=true});return g}
+function human(color=0x334c72){const g=new THREE.Group();const skin=mat(0xb98261,.82),cloth=mat(color,.9),dark=mat(0x20242a),leather=mat(0x493326),gold=mat(0xb9954d,.38,.65);function part(geo,m,x,y,z,sx=1,sy=1,sz=1){const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);o.castShadow=true;g.add(o);return o}
+ // layered robe and shoulders
+ part(new THREE.CapsuleGeometry(.43,.78,6,12),cloth,0,1.15,0,1.05,1.18,.8);
+ part(new THREE.CylinderGeometry(.28,.62,.55,12),cloth,0,.62,0);
+ part(new THREE.SphereGeometry(.47,16,12),cloth,0,1.83,0,1.15,.65,.8);
+ // boots and legs
+ for(const x of [-.2,.2]){part(new THREE.CapsuleGeometry(.14,.55,4,8),dark,x,.42,.03);part(new THREE.BoxGeometry(.25,.18,.48),leather,x,.13,-.08)}
+ // realistic head, neck, ears, nose, eyes and hair
+ part(new THREE.CylinderGeometry(.14,.16,.28,10),skin,0,2.02,0);
+ part(new THREE.SphereGeometry(.31,20,16),skin,0,2.32,0, .88,1.18,.9);
+ part(new THREE.SphereGeometry(.32,16,12),dark,0,2.49,.025,1.02,.7,.98);
+ for(const x of [-.29,.29]){part(new THREE.SphereGeometry(.075,10,8),skin,x,2.3,0,.65,1,1);part(new THREE.SphereGeometry(.045,10,8),mat(0xe8e0d2),x*.62,2.36,.264,.8,.8,.5);part(new THREE.SphereGeometry(.022,8,8),mat(0x263b42),x*.62,2.36,.292)}
+ part(new THREE.ConeGeometry(.07,.18,8),skin,0,2.27,.29);part(new THREE.BoxGeometry(.17,.035,.04),dark,0,2.18,.285);
+ // beard and hair locks
+ part(new THREE.ConeGeometry(.18,.38,9),mat(0x46372d),0,2.03,.2,.85,1,.8);
+ for(const x of [-.2,-.1,0,.1,.2])part(new THREE.ConeGeometry(.075,.35,7),dark,x,2.52,.13);
+ // belt, clasp and shoulder straps
+ part(new THREE.TorusGeometry(.36,.045,8,24),leather,0,1.12,0,1,.65,.75);
+ part(new THREE.SphereGeometry(.09,10,8),gold,0,1.14,.34);
+ // sleeves and hands
+ for(const x of [-.53,.53]){let arm=part(new THREE.CapsuleGeometry(.13,.62,5,9),cloth,x,1.48,0,1,1,.95);arm.rotation.z=x<0?-.25:.25;part(new THREE.SphereGeometry(.13,10,8),skin,x*1.13,1.12,.04)}
+ // hood mantle, seams and wizard staff
+ part(new THREE.ConeGeometry(.4,.55,12),mat(0x242b3d),0,2.65,-.02,1,1,.95);
+ const staff=part(new THREE.CylinderGeometry(.035,.055,2.15,8),leather,.72,1.1,.05);staff.rotation.z=-.08;
+ part(new THREE.OctahedronGeometry(.18),new THREE.MeshStandardMaterial({color:0x73dfff,emissive:0x187fa5,emissiveIntensity:1.7}),.72,2.25,.05);
+ return g}
 const player=human();scene.add(player);player.position.set(0,0,0);
 const guardian=human(0x5a2727);guardian.scale.set(1.4,1.4,1.4);guardian.position.set(-12,0,-12);scene.add(guardian);
 const crystals=[];for(let i=0;i<5;i++){let c=new THREE.Mesh(new THREE.OctahedronGeometry(.65),new THREE.MeshStandardMaterial({color:0x55f4ff,emissive:0x1399c9,emissiveIntensity:2}));c.position.set(-22+i*10,1.3,14+(i%2)*7);scene.add(c);crystals.push(c)}
@@ -68,6 +93,10 @@ let body=new THREE.Mesh(new THREE.SphereGeometry(1,18,14),dmat);body.scale.set(1
 let neck=new THREE.Mesh(new THREE.CylinderGeometry(.35,.65,2,10),dmat);neck.rotation.x=Math.PI/2.5;neck.position.set(0,.45,-2.25);dragon.add(neck);
 let head=new THREE.Mesh(new THREE.SphereGeometry(.62,14,10),dmat);head.position.set(0,.8,-3.15);dragon.add(head);
 let tail=new THREE.Mesh(new THREE.ConeGeometry(.55,3.2,9),dmat);tail.rotation.x=-Math.PI/2;tail.position.set(0,-.1,3);dragon.add(tail);
+const dragonEyeMat=new THREE.MeshStandardMaterial({color:0xffc34f,emissive:0x7a3d08,emissiveIntensity:.7});
+for(const side of [-1,1]){const eye=new THREE.Mesh(new THREE.SphereGeometry(.11,10,8),dragonEyeMat);eye.position.set(side*.48,.9,-3.48);dragon.add(eye);const horn=new THREE.Mesh(new THREE.ConeGeometry(.17,.75,8),mat(0xc6b18a));horn.position.set(side*.34,1.28,-3.0);horn.rotation.x=-.3;dragon.add(horn)}
+for(let i=0;i<7;i++){const spike=new THREE.Mesh(new THREE.ConeGeometry(.16,.55,7),mat(0x203e38));spike.position.set(0,.82,1.5-i*.48);spike.rotation.x=Math.PI;dragon.add(spike)}
+const saddle=new THREE.Mesh(new THREE.BoxGeometry(1.05,.18,1.25),mat(0x513526));saddle.position.set(0,.85,.25);dragon.add(saddle);
 const wings=[];for(let side of [-1,1]){let pivot=new THREE.Group();pivot.position.set(side*.7,.45,0);let shape=new THREE.Shape();shape.moveTo(0,0);shape.quadraticCurveTo(side*2,-.3,side*4.3,-.1);shape.lineTo(side*2.8,1.4);shape.lineTo(side*.3,1.05);shape.lineTo(0,0);let mesh=new THREE.Mesh(new THREE.ShapeGeometry(shape),wingmat);pivot.add(mesh);dragon.add(pivot);wings.push(pivot)}
 dragon.position.set(7,0,4);dragon.visible=false;scene.add(dragon);
 let keys={};let mode='wizard',hp=100,mana=100,crystalCount=0,day=true,shieldUntil=0,guardianHP=100;const clock=new THREE.Clock();
